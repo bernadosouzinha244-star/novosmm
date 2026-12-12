@@ -1,0 +1,7 @@
+{
+  "name": "checkout-mercadopago-vercel",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Landing Page com gerador de produto dinamico no carrinho e Checkout Transparente Mercado Pago para Vercel"
+}

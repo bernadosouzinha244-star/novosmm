@@ -1,0 +1,872 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Checkout Direto | Pagamento Rápido</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://sdk.mercadopago.com/js/v2"></script>
+  <style>
+    .mp-field-container {
+      height: 46px;
+      padding: 0 12px;
+      border-radius: 0.75rem;
+      border: 1px solid #334155;
+      background-color: #0f172a;
+      display: flex;
+      align-items: center;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .mp-field-container:focus-within {
+      border-color: #3b82f6;
+      box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.25);
+    }
+    .mp-field-container iframe {
+      width: 100% !important;
+      height: 100% !important;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen antialiased selection:bg-blue-600 selection:text-white">
+
+  <!-- Header -->
+  <header class="border-b border-slate-800/80 bg-slate-950/80 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center font-bold text-white shadow-lg shadow-blue-500/20">
+          P
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-semibold text-base tracking-tight leading-none">PayExpress</span>
+            <span id="env-badge" class="hidden text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full font-semibold"></span>
+          </div>
+          <span class="text-xs text-slate-400">Checkout Transparente</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3 text-xs">
+        <span id="step-badge-1" class="px-3 py-1 rounded-full bg-blue-600/20 text-blue-400 border border-blue-500/30 font-medium">
+          1. Valor
+        </span>
+        <span class="text-slate-600">/</span>
+        <span id="step-badge-2" class="px-3 py-1 rounded-full bg-slate-900 text-slate-500 border border-slate-800 font-medium">
+          2. Carrinho &amp; Pagamento
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-10">
+
+    <!-- Alerta global de configuracao -->
+    <div id="config-error-banner" class="hidden mb-6 p-4 rounded-2xl bg-red-950/60 border border-red-800 text-red-200 text-sm">
+      <strong>Atenção:</strong> <span id="config-error-text"></span>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- SECAO 1: LANDING PAGE (SELECAO DE VALOR)   -->
+    <!-- ========================================== -->
+    <section id="lp-section" class="grid lg:grid-cols-12 gap-10 items-center py-4">
+      <!-- Lado Esquerdo: Copy LP -->
+      <div class="lg:col-span-6 space-y-6">
+        <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-xs font-medium">
+          <span class="w-2 h-2 rounded-full bg-blue-400 animate-pulse"></span>
+          Processamento imediato via Cartão de Crédito
+        </div>
+
+        <h1 class="text-4xl sm:text-5xl font-bold tracking-tight leading-tight text-white">
+          Gere seu pedido personalizado em <span class="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-indigo-400">segundos</span>.
+        </h1>
+
+        <p class="text-slate-400 text-lg leading-relaxed">
+          Informe qualquer valor entre <strong class="text-slate-200">R$ 5,00</strong> e <strong class="text-slate-200">R$ 500.000,00</strong>. Cada geração cria um produto exclusivo no seu carrinho com checkout completo e parcelamento automático.
+        </p>
+
+        <div class="grid sm:grid-cols-3 gap-4 pt-2">
+          <div class="p-4 rounded-2xl bg-slate-900/70 border border-slate-800">
+            <p class="text-xs text-slate-400">Valor Mínimo</p>
+            <p class="text-lg font-semibold text-white mt-1">R$ 5,00</p>
+          </div>
+          <div class="p-4 rounded-2xl bg-slate-900/70 border border-slate-800">
+            <p class="text-xs text-slate-400">Valor Máximo</p>
+            <p class="text-lg font-semibold text-white mt-1">R$ 500.000</p>
+          </div>
+          <div class="p-4 rounded-2xl bg-slate-900/70 border border-slate-800">
+            <p class="text-xs text-slate-400">Aprovação</p>
+            <p class="text-lg font-semibold text-emerald-400 mt-1">Em tempo real</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Lado Direito: Card Gerador de Valor -->
+      <div class="lg:col-span-6">
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl shadow-black/40">
+          <h2 class="text-xl font-semibold text-white">Selecione ou digite o valor</h2>
+          <p class="text-sm text-slate-400 mt-1">O valor gerado será adicionado automaticamente como um produto no carrinho.</p>
+
+          <form id="lp-amount-form" class="mt-6 space-y-5">
+            <!-- Input de Valor -->
+            <div>
+              <label for="amount-input" class="block text-sm font-medium text-slate-300 mb-2">
+                Valor do Pedido (BRL)
+              </label>
+              <div class="relative">
+                <span class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 font-semibold text-xl">R$</span>
+                <input
+                  type="text"
+                  id="amount-input"
+                  inputmode="numeric"
+                  placeholder="0,00"
+                  value="100,00"
+                  required
+                  class="w-full pl-14 pr-4 py-4 rounded-2xl bg-slate-950 border border-slate-700 text-3xl font-bold text-white focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/25 transition"
+                />
+              </div>
+              <p id="amount-error" class="hidden mt-2 text-xs text-red-400 font-medium"></p>
+            </div>
+
+            <!-- Botoes Rapidos -->
+            <div>
+              <span class="block text-xs uppercase tracking-wider text-slate-500 font-semibold mb-2.5">Valores rápidos</span>
+              <div class="grid grid-cols-3 gap-2.5">
+                <button type="button" data-preset="5" class="preset-btn py-2.5 px-3 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-sm font-medium text-slate-200 transition cursor-pointer">R$ 5</button>
+                <button type="button" data-preset="50" class="preset-btn py-2.5 px-3 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-sm font-medium text-slate-200 transition cursor-pointer">R$ 50</button>
+                <button type="button" data-preset="250" class="preset-btn py-2.5 px-3 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-sm font-medium text-slate-200 transition cursor-pointer">R$ 250</button>
+                <button type="button" data-preset="1000" class="preset-btn py-2.5 px-3 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-sm font-medium text-slate-200 transition cursor-pointer">R$ 1.000</button>
+                <button type="button" data-preset="10000" class="preset-btn py-2.5 px-3 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-sm font-medium text-slate-200 transition cursor-pointer">R$ 10.000</button>
+                <button type="button" data-preset="50000" class="preset-btn py-2.5 px-3 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-sm font-medium text-slate-200 transition cursor-pointer">R$ 50.000</button>
+              </div>
+            </div>
+
+            <!-- Nome/Descricao opcional do item -->
+            <div>
+              <label for="product-label-input" class="block text-sm font-medium text-slate-300 mb-2">
+                Identificação do Produto / Serviço <span class="text-slate-500 font-normal">(opcional)</span>
+              </label>
+              <input
+                type="text"
+                id="product-label-input"
+                maxlength="80"
+                placeholder="Ex: Consultoria Premium, Pacote Digital..."
+                class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
+              />
+            </div>
+
+            <button
+              type="submit"
+              class="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-semibold text-base shadow-lg shadow-blue-600/25 transition active:scale-[0.99] cursor-pointer"
+            >
+              Gerar Pedido e Ir para o Carrinho →
+            </button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- SECAO 2: CARRINHO + CHECKOUT COMPLETO      -->
+    <!-- ========================================== -->
+    <section id="checkout-section" class="hidden">
+      <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <button
+            type="button"
+            id="btn-back-lp"
+            class="inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-white transition cursor-pointer"
+          >
+            ← Alterar valor / Gerar novo produto
+          </button>
+          <h2 class="text-2xl font-bold text-white mt-1">Finalizar Pedido</h2>
+        </div>
+        <span id="checkout-order-code" class="text-xs font-mono px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-400"></span>
+      </div>
+
+      <div class="grid lg:grid-cols-12 gap-8 items-start">
+
+        <!-- Coluna Esquerda: Formulario Completo do Checkout -->
+        <div class="lg:col-span-8">
+          <form id="form-checkout" class="space-y-6">
+
+            <!-- Bloco 1: Dados do Comprador -->
+            <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 space-y-4">
+              <h3 class="text-base font-semibold text-white flex items-center gap-2">
+                <span class="w-6 h-6 rounded-full bg-blue-600/20 text-blue-400 text-xs flex items-center justify-center font-bold">1</span>
+                Dados do Comprador
+              </h3>
+
+              <div class="grid sm:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-medium text-slate-400 mb-1.5">Nome *</label>
+                  <input type="text" id="payer-first-name" required placeholder="João" class="w-full h-[46px] px-3.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-blue-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-400 mb-1.5">Sobrenome *</label>
+                  <input type="text" id="payer-last-name" required placeholder="Silva" class="w-full h-[46px] px-3.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-blue-500" />
+                </div>
+              </div>
+
+              <div class="grid sm:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-medium text-slate-400 mb-1.5">E-mail *</label>
+                  <input type="email" id="form-checkout__cardholderEmail" required placeholder="seu@email.com" class="w-full h-[46px] px-3.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-blue-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-400 mb-1.5">Telefone com DDD *</label>
+                  <input type="tel" id="payer-phone" required placeholder="(11) 99999-9999" maxlength="15" class="w-full h-[46px] px-3.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-blue-500" />
+                </div>
+              </div>
+
+              <div class="grid sm:grid-cols-3 gap-4">
+                <div>
+                  <label class="block text-xs font-medium text-slate-400 mb-1.5">Tipo de Documento *</label>
+                  <select id="form-checkout__identificationType" class="w-full h-[46px] px-3 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-blue-500"></select>
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="block text-xs font-medium text-slate-400 mb-1.5">Número do CPF / CNPJ *</label>
+                  <input type="text" id="form-checkout__identificationNumber" inputmode="numeric" required placeholder="Somente números" maxlength="14" class="w-full h-[46px] px-3.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-blue-500" />
+                </div>
+              </div>
+            </div>
+
+            <!-- Bloco 2: Endereco de Cobranca -->
+            <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 space-y-4">
+              <h3 class="text-base font-semibold text-white flex items-center gap-2">
+                <span class="w-6 h-6 rounded-full bg-blue-600/20 text-blue-400 text-xs flex items-center justify-center font-bold">2</span>
+                Endereço de Cobrança
+              </h3>
+
+              <div class="grid sm:grid-cols-3 gap-4">
+                <div>
+                  <label class="block text-xs font-medium text-slate-400 mb-1.5">CEP *</label>
+                  <input type="text" id="addr-zip" required placeholder="00000-000" maxlength="9" class="w-full h-[46px] px-3.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-blue-500" />
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="block text-xs font-medium text-slate-400 mb-1.5">Rua / Avenida *</label>
+                  <input type="text" id="addr-street" required placeholder="Av. Paulista" class="w-full h-[46px] px-3.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-blue-500" />
+                </div>
+              </div>
+
+              <div class="grid sm:grid-cols-4 gap-4">
+                <div>
+                  <label class="block text-xs font-medium text-slate-400 mb-1.5">Número *</label>
+                  <input type="text" id="addr-number" required placeholder="1000" class="w-full h-[46px] px-3.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-blue-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-400 mb-1.5">Bairro *</label>
+                  <input type="text" id="addr-neighborhood" required placeholder="Bela Vista" class="w-full h-[46px] px-3.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-blue-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-400 mb-1.5">Cidade *</label>
+                  <input type="text" id="addr-city" required placeholder="São Paulo" class="w-full h-[46px] px-3.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-blue-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-400 mb-1.5">UF *</label>
+                  <input type="text" id="addr-state" required maxlength="2" placeholder="SP" class="w-full h-[46px] px-3.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white uppercase focus:outline-none focus:border-blue-500" />
+                </div>
+              </div>
+            </div>
+
+            <!-- Bloco 3: Dados do Cartao (Mercado Pago SDK v2) -->
+            <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 space-y-4">
+              <div class="flex items-center justify-between">
+                <h3 class="text-base font-semibold text-white flex items-center gap-2">
+                  <span class="w-6 h-6 rounded-full bg-blue-600/20 text-blue-400 text-xs flex items-center justify-center font-bold">3</span>
+                  Dados do Cartão de Crédito
+                </h3>
+                <span class="text-xs text-slate-400">API Mercado Pago</span>
+              </div>
+
+              <div class="grid sm:grid-cols-2 gap-4">
+                <div class="sm:col-span-2">
+                  <label class="block text-xs font-medium text-slate-400 mb-1.5">Número do Cartão *</label>
+                  <div id="form-checkout__cardNumber" class="mp-field-container"></div>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-medium text-slate-400 mb-1.5">Validade (MM/AA) *</label>
+                  <div id="form-checkout__expirationDate" class="mp-field-container"></div>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-medium text-slate-400 mb-1.5">Código de Segurança (CVV) *</label>
+                  <div id="form-checkout__securityCode" class="mp-field-container"></div>
+                </div>
+
+                <div class="sm:col-span-2">
+                  <label class="block text-xs font-medium text-slate-400 mb-1.5">Nome Impresso no Cartão *</label>
+                  <input type="text" id="form-checkout__cardholderName" required placeholder="JOÃO SILVA" class="w-full h-[46px] px-3.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white uppercase focus:outline-none focus:border-blue-500" />
+                </div>
+
+                <div>
+                  <label class="block text-xs font-medium text-slate-400 mb-1.5">Banco Emissor</label>
+                  <select id="form-checkout__issuer" class="w-full h-[46px] px-3 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-blue-500"></select>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-medium text-slate-400 mb-1.5">Parcelas *</label>
+                  <select id="form-checkout__installments" class="w-full h-[46px] px-3 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-blue-500"></select>
+                </div>
+              </div>
+
+              <!-- Feedback de Erro do Formulario -->
+              <div id="checkout-error-box" class="hidden p-4 rounded-2xl bg-red-950/70 border border-red-800 text-red-200 text-sm break-words"></div>
+
+              <!-- Barra de progresso do SDK -->
+              <progress value="0" id="mp-progress-bar" class="hidden w-full h-1.5 rounded-full overflow-hidden"></progress>
+
+              <button
+                type="submit"
+                id="form-checkout__submit"
+                class="w-full py-4 px-6 rounded-2xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-base shadow-lg shadow-emerald-600/20 transition cursor-pointer"
+              >
+                Pagar Agora
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Coluna Direita: Carrinho (Produto Gerado Dinamicamente) -->
+        <aside class="lg:col-span-4 lg:sticky lg:top-24">
+          <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 space-y-5">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-4">
+              <h3 class="font-semibold text-white">Seu Carrinho</h3>
+              <span class="text-xs px-2.5 py-1 rounded-full bg-blue-500/15 text-blue-400 font-medium">1 produto</span>
+            </div>
+
+            <!-- Card do Produto Gerado -->
+            <div class="flex gap-4 items-start bg-slate-950 border border-slate-800/90 rounded-2xl p-4">
+              <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-600/30 to-indigo-600/30 border border-blue-500/30 flex items-center justify-center shrink-0 text-blue-400 font-bold text-sm">
+                SKU
+              </div>
+              <div class="min-w-0 flex-1">
+                <p id="cart-product-title" class="text-sm font-semibold text-white truncate"></p>
+                <p id="cart-product-sku" class="text-xs text-slate-500 font-mono mt-0.5"></p>
+                <div class="flex items-center justify-between mt-3">
+                  <span class="text-xs text-slate-400">Qtd: 1</span>
+                  <span id="cart-product-price" class="text-sm font-bold text-white"></span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Totais -->
+            <div class="space-y-2.5 text-sm border-t border-slate-800 pt-4">
+              <div class="flex justify-between text-slate-400">
+                <span>Subtotal</span>
+                <span id="cart-subtotal"></span>
+              </div>
+              <div class="flex justify-between text-slate-400">
+                <span>Taxa de geração</span>
+                <span class="text-emerald-400">Grátis</span>
+              </div>
+              <div class="flex justify-between items-baseline pt-3 border-t border-slate-800">
+                <span class="font-semibold text-white">Total a pagar</span>
+                <span id="cart-total" class="text-2xl font-bold text-white"></span>
+              </div>
+            </div>
+          </div>
+        </aside>
+
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- SECAO 3: RESULTADO DO PAGAMENTO            -->
+    <!-- ========================================== -->
+    <section id="result-section" class="hidden max-w-xl mx-auto py-8">
+      <div class="bg-slate-900 border border-slate-800 rounded-3xl p-8 text-center space-y-5 shadow-2xl">
+        <div id="result-icon" class="w-16 h-16 rounded-2xl mx-auto flex items-center justify-center text-3xl font-bold"></div>
+        <div>
+          <h2 id="result-title" class="text-2xl font-bold text-white"></h2>
+          <p id="result-message" class="text-slate-400 text-sm mt-2"></p>
+        </div>
+
+        <div class="bg-slate-950 border border-slate-800 rounded-2xl p-4 text-left space-y-2 text-sm">
+          <div class="flex justify-between">
+            <span class="text-slate-400">ID da Transação</span>
+            <span id="res-id" class="font-mono text-white"></span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-400">Pedido</span>
+            <span id="res-order" class="font-mono text-white"></span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-400">Valor</span>
+            <span id="res-amount" class="font-semibold text-white"></span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-400">Status API</span>
+            <span id="res-status" class="font-mono text-slate-200"></span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-400">Cartão / Parcelas</span>
+            <span id="res-card" class="text-slate-200"></span>
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-3 pt-2">
+          <button
+            type="button"
+            id="btn-retry-checkout"
+            class="hidden flex-1 py-3.5 px-5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-medium text-sm transition cursor-pointer"
+          >
+            Tentar outro cartão
+          </button>
+          <button
+            type="button"
+            id="btn-new-order"
+            class="flex-1 py-3.5 px-5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm transition cursor-pointer"
+          >
+            Gerar Novo Pedido
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // ==========================================
+    // ESTADO GLOBAL
+    // ==========================================
+    let mpInstance = null;
+    let cardFormInstance = null;
+    let currentProduct = null;
+    let isSubmitting = false;
+
+    const MIN_AMOUNT = 5;
+    const MAX_AMOUNT = 500000;
+
+    // Elementos DOM
+    const lpSection = document.getElementById('lp-section');
+    const checkoutSection = document.getElementById('checkout-section');
+    const resultSection = document.getElementById('result-section');
+    const stepBadge1 = document.getElementById('step-badge-1');
+    const stepBadge2 = document.getElementById('step-badge-2');
+    const amountInput = document.getElementById('amount-input');
+    const amountError = document.getElementById('amount-error');
+    const productLabelInput = document.getElementById('product-label-input');
+    const checkoutErrorBox = document.getElementById('checkout-error-box');
+    const submitBtn = document.getElementById('form-checkout__submit');
+
+    // ==========================================
+    // FORMATACAO E UTILITARIOS
+    // ==========================================
+    function formatBRL(value) {
+      return new Intl.NumberFormat('pt-BR', {
+        style: 'currency',
+        currency: 'BRL',
+      }).format(value);
+    }
+
+    function formatCentsToInput(cents) {
+      return (cents / 100).toLocaleString('pt-BR', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      });
+    }
+
+    function parseInputToNumber(formatted) {
+      const digits = String(formatted || '').replace(/\D/g, '');
+      if (!digits) return 0;
+      return Number(digits) / 100;
+    }
+
+    function showConfigError(msg) {
+      document.getElementById('config-error-text').textContent = msg;
+      document.getElementById('config-error-banner').classList.remove('hidden');
+    }
+
+    function showCheckoutError(msg) {
+      checkoutErrorBox.textContent = msg;
+      checkoutErrorBox.classList.remove('hidden');
+    }
+
+    function hideCheckoutError() {
+      checkoutErrorBox.textContent = '';
+      checkoutErrorBox.classList.add('hidden');
+    }
+
+    // Mascara bancaria (centavos) no input de valor
+    amountInput.addEventListener('input', (e) => {
+      let digits = e.target.value.replace(/\D/g, '');
+      if (digits.length > 9) digits = digits.slice(0, 9);
+      const cents = Number(digits || 0);
+      e.target.value = formatCentsToInput(cents);
+      amountError.classList.add('hidden');
+    });
+
+    // Botoes de valores rapidos
+    document.querySelectorAll('.preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const val = Number(btn.dataset.preset);
+        amountInput.value = formatCentsToInput(val * 100);
+        amountError.classList.add('hidden');
+      });
+    });
+
+    // Garante somente numeros no CPF/CNPJ para evitar rejeicao na tokenizacao do SDK
+    document.getElementById('form-checkout__identificationNumber').addEventListener('input', (e) => {
+      e.target.value = e.target.value.replace(/\D/g, '').slice(0, 14);
+    });
+
+    // Mascara simples de telefone
+    document.getElementById('payer-phone').addEventListener('input', (e) => {
+      let v = e.target.value.replace(/\D/g, '').slice(0, 11);
+      if (v.length > 6) {
+        v = `(${v.slice(0, 2)}) ${v.slice(2, v.length === 11 ? 7 : 6)}-${v.slice(v.length === 11 ? 7 : 6)}`;
+      } else if (v.length > 2) {
+        v = `(${v.slice(0, 2)}) ${v.slice(2)}`;
+      }
+      e.target.value = v;
+    });
+
+    // Mascara de CEP + preenchimento automatico via ViaCEP
+    document.getElementById('addr-zip').addEventListener('input', async (e) => {
+      let cep = e.target.value.replace(/\D/g, '').slice(0, 8);
+      if (cep.length > 5) {
+        e.target.value = `${cep.slice(0, 5)}-${cep.slice(5)}`;
+      } else {
+        e.target.value = cep;
+      }
+
+      if (cep.length === 8) {
+        try {
+          const resp = await fetch(`https://viacep.com.br/ws/${cep}/json/`);
+          const data = await resp.json();
+          if (!data.erro) {
+            document.getElementById('addr-street').value = data.logradouro || '';
+            document.getElementById('addr-neighborhood').value = data.bairro || '';
+            document.getElementById('addr-city').value = data.localidade || '';
+            document.getElementById('addr-state').value = data.uf || '';
+          }
+        } catch (_) {
+          // Usuario pode preencher manualmente
+        }
+      }
+    });
+
+    // ==========================================
+    // INICIALIZACAO DO SDK MERCADO PAGO
+    // ==========================================
+    async function initMercadoPago() {
+      try {
+        const res = await fetch('/api/config');
+        const data = await res.json();
+
+        if (!res.ok || !data.publicKey) {
+          showConfigError(data.error || 'Chave pública do Mercado Pago não encontrada.');
+          return;
+        }
+
+        const envBadge = document.getElementById('env-badge');
+        if (data.environment === 'sandbox') {
+          envBadge.textContent = 'Modo Teste';
+          envBadge.className = 'text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30';
+          envBadge.classList.remove('hidden');
+        }
+
+        mpInstance = new MercadoPago(data.publicKey, { locale: 'pt-BR' });
+      } catch (err) {
+        showConfigError('Falha ao carregar configuração do servidor (/api/config). Verifique o deploy na Vercel.');
+      }
+    }
+
+    // ==========================================
+    // GERACAO DO PRODUTO NO CARRINHO
+    // ==========================================
+    document.getElementById('lp-amount-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+
+      const amount = parseInputToNumber(amountInput.value);
+
+      if (amount < MIN_AMOUNT || amount > MAX_AMOUNT) {
+        amountError.textContent = `Informe um valor entre ${formatBRL(MIN_AMOUNT)} e ${formatBRL(MAX_AMOUNT)}.`;
+        amountError.classList.remove('hidden');
+        return;
+      }
+
+      if (!mpInstance) {
+        amountError.textContent = 'SDK do Mercado Pago não inicializado. Verifique MP_PUBLIC_KEY na Vercel.';
+        amountError.classList.remove('hidden');
+        return;
+      }
+
+      const uniqueCode = Math.floor(100000 + Math.random() * 900000);
+      const customLabel = productLabelInput.value.trim();
+
+      currentProduct = {
+        id: `PROD-${uniqueCode}`,
+        orderCode: `ORD-${uniqueCode}`,
+        title: customLabel || `Produto Personalizado #${uniqueCode}`,
+        description: `Item gerado dinamicamente no valor de ${formatBRL(amount)}`,
+        unit_price: Number(amount.toFixed(2)),
+        quantity: 1,
+      };
+
+      openCheckoutView();
+    });
+
+    // ==========================================
+    // TRANSICAO DE TELAS E MONTAGEM DO CARDFORM
+    // ==========================================
+    function setStepIndicators(step) {
+      if (step === 1) {
+        stepBadge1.className = 'px-3 py-1 rounded-full bg-blue-600/20 text-blue-400 border border-blue-500/30 font-medium';
+        stepBadge2.className = 'px-3 py-1 rounded-full bg-slate-900 text-slate-500 border border-slate-800 font-medium';
+      } else {
+        stepBadge1.className = 'px-3 py-1 rounded-full bg-slate-900 text-slate-400 border border-slate-800 font-medium';
+        stepBadge2.className = 'px-3 py-1 rounded-full bg-blue-600/20 text-blue-400 border border-blue-500/30 font-medium';
+      }
+    }
+
+    function unmountCardForm() {
+      if (cardFormInstance) {
+        try {
+          cardFormInstance.unmount();
+        } catch (_) {}
+        cardFormInstance = null;
+      }
+      document.getElementById('form-checkout__cardNumber').innerHTML = '';
+      document.getElementById('form-checkout__expirationDate').innerHTML = '';
+      document.getElementById('form-checkout__securityCode').innerHTML = '';
+      document.getElementById('form-checkout__issuer').innerHTML = '';
+      document.getElementById('form-checkout__installments').innerHTML = '';
+      document.getElementById('form-checkout__identificationType').innerHTML = '';
+    }
+
+    function openCheckoutView() {
+      hideCheckoutError();
+
+      // Atualiza dados do carrinho
+      document.getElementById('checkout-order-code').textContent = currentProduct.orderCode;
+      document.getElementById('cart-product-title').textContent = currentProduct.title;
+      document.getElementById('cart-product-sku').textContent = `SKU: ${currentProduct.id}`;
+      document.getElementById('cart-product-price').textContent = formatBRL(currentProduct.unit_price);
+      document.getElementById('cart-subtotal').textContent = formatBRL(currentProduct.unit_price);
+      document.getElementById('cart-total').textContent = formatBRL(currentProduct.unit_price);
+      submitBtn.textContent = `Pagar ${formatBRL(currentProduct.unit_price)}`;
+
+      lpSection.classList.add('hidden');
+      resultSection.classList.add('hidden');
+      checkoutSection.classList.remove('hidden');
+      setStepIndicators(2);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+
+      // Garante montagem limpa apos a secao ficar visivel no DOM
+      unmountCardForm();
+      requestAnimationFrame(() => {
+        mountMercadoPagoCardForm(currentProduct.unit_price);
+      });
+    }
+
+    function mountMercadoPagoCardForm(amount) {
+      const iframeStyle = {
+        color: '#f8fafc',
+        fontSize: '14px',
+        placeholderColor: '#64748b',
+      };
+
+      cardFormInstance = mpInstance.cardForm({
+        amount: String(amount.toFixed(2)),
+        iframe: true,
+        form: {
+          id: 'form-checkout',
+          cardNumber: {
+            id: 'form-checkout__cardNumber',
+            placeholder: '0000 0000 0000 0000',
+            style: iframeStyle,
+          },
+          expirationDate: {
+            id: 'form-checkout__expirationDate',
+            placeholder: 'MM/AA',
+            style: iframeStyle,
+          },
+          securityCode: {
+            id: 'form-checkout__securityCode',
+            placeholder: 'CVV',
+            style: iframeStyle,
+          },
+          cardholderName: {
+            id: 'form-checkout__cardholderName',
+            placeholder: 'Titular do cartão',
+          },
+          issuer: {
+            id: 'form-checkout__issuer',
+            placeholder: 'Banco emissor',
+          },
+          installments: {
+            id: 'form-checkout__installments',
+            placeholder: 'Parcelas',
+          },
+          identificationType: {
+            id: 'form-checkout__identificationType',
+            placeholder: 'Tipo de documento',
+          },
+          identificationNumber: {
+            id: 'form-checkout__identificationNumber',
+            placeholder: 'Número do documento',
+          },
+          cardholderEmail: {
+            id: 'form-checkout__cardholderEmail',
+            placeholder: 'E-mail',
+          },
+        },
+        callbacks: {
+          onFormMounted: (error) => {
+            if (error) {
+              console.error('Erro ao montar CardForm:', error);
+              showCheckoutError('Não foi possível carregar os campos seguros do cartão.');
+            }
+          },
+          onError: (errors) => {
+            console.warn('Erro de validação SDK:', errors);
+            const firstMsg = Array.isArray(errors) && errors[0]?.message
+              ? errors[0].message
+              : 'Verifique os dados do cartão preenchidos.';
+            showCheckoutError(firstMsg);
+          },
+          onFetching: () => {
+            const progressBar = document.getElementById('mp-progress-bar');
+            progressBar.classList.remove('hidden');
+            progressBar.removeAttribute('value');
+            return () => {
+              progressBar.setAttribute('value', '0');
+              progressBar.classList.add('hidden');
+            };
+          },
+          onSubmit: async (event) => {
+            event.preventDefault();
+            if (isSubmitting) return;
+            hideCheckoutError();
+
+            const formData = cardFormInstance.getCardFormData();
+
+            if (!formData.token) {
+              showCheckoutError('Não foi possível tokenizar o cartão. Verifique número, validade, CVV e CPF/CNPJ.');
+              return;
+            }
+
+            isSubmitting = true;
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Processando pagamento...';
+
+            try {
+              const payload = {
+                token: formData.token,
+                payment_method_id: formData.paymentMethodId,
+                issuer_id: formData.issuerId,
+                installments: Number(formData.installments),
+                transaction_amount: currentProduct.unit_price,
+                product: currentProduct,
+                payer: {
+                  email: formData.cardholderEmail,
+                  first_name: document.getElementById('payer-first-name').value.trim(),
+                  last_name: document.getElementById('payer-last-name').value.trim(),
+                  phone: document.getElementById('payer-phone').value.trim(),
+                  identification: {
+                    type: formData.identificationType,
+                    number: formData.identificationNumber,
+                  },
+                  address: {
+                    zip_code: document.getElementById('addr-zip').value.trim(),
+                    street_name: document.getElementById('addr-street').value.trim(),
+                    street_number: document.getElementById('addr-number').value.trim(),
+                    neighborhood: document.getElementById('addr-neighborhood').value.trim(),
+                    city: document.getElementById('addr-city').value.trim(),
+                    federal_unit: document.getElementById('addr-state').value.trim(),
+                  },
+                },
+              };
+
+              const response = await fetch('/api/process-payment', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload),
+              });
+
+              const result = await response.json();
+
+              if (!response.ok) {
+                showCheckoutError(result.error || 'Erro ao processar pagamento na API.');
+                return;
+              }
+
+              showResultView(result);
+            } catch (err) {
+              showCheckoutError('Falha de comunicação com o servidor. Tente novamente.');
+            } finally {
+              isSubmitting = false;
+              submitBtn.disabled = false;
+              submitBtn.textContent = `Pagar ${formatBRL(currentProduct.unit_price)}`;
+            }
+          },
+        },
+      });
+    }
+
+    // ==========================================
+    // TELA DE RESULTADO
+    // ==========================================
+    function showResultView(result) {
+      checkoutSection.classList.add('hidden');
+      resultSection.classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+
+      const iconEl = document.getElementById('result-icon');
+      const titleEl = document.getElementById('result-title');
+      const msgEl = document.getElementById('result-message');
+      const retryBtn = document.getElementById('btn-retry-checkout');
+
+      if (result.status === 'approved') {
+        iconEl.className = 'w-16 h-16 rounded-2xl mx-auto flex items-center justify-center text-3xl font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
+        iconEl.textContent = '✓';
+        titleEl.textContent = 'Pagamento Aprovado!';
+        retryBtn.classList.add('hidden');
+      } else if (result.status === 'in_process' || result.status === 'pending') {
+        iconEl.className = 'w-16 h-16 rounded-2xl mx-auto flex items-center justify-center text-3xl font-bold bg-amber-500/20 text-amber-400 border border-amber-500/30';
+        iconEl.textContent = '!';
+        titleEl.textContent = 'Pagamento em Análise';
+        retryBtn.classList.add('hidden');
+      } else {
+        iconEl.className = 'w-16 h-16 rounded-2xl mx-auto flex items-center justify-center text-3xl font-bold bg-red-500/20 text-red-400 border border-red-500/30';
+        iconEl.textContent = '✕';
+        titleEl.textContent = 'Pagamento Recusado';
+        retryBtn.classList.remove('hidden');
+      }
+
+      msgEl.textContent = result.friendly_message || '';
+      document.getElementById('res-id').textContent = result.id || '-';
+      document.getElementById('res-order').textContent = result.external_reference || currentProduct.orderCode;
+      document.getElementById('res-amount').textContent = formatBRL(result.transaction_amount || currentProduct.unit_price);
+      document.getElementById('res-status').textContent = `${result.status} (${result.status_detail})`;
+      document.getElementById('res-card').textContent =
+        `${(result.payment_method_id || '').toUpperCase()}${result.card_last_four ? ' •••• ' + result.card_last_four : ''} (${result.installments}x)`;
+    }
+
+    // Botoes de navegacao
+    document.getElementById('btn-back-lp').addEventListener('click', () => {
+      unmountCardForm();
+      checkoutSection.classList.add('hidden');
+      resultSection.classList.add('hidden');
+      lpSection.classList.remove('hidden');
+      setStepIndicators(1);
+    });
+
+    document.getElementById('btn-new-order').addEventListener('click', () => {
+      unmountCardForm();
+      resultSection.classList.add('hidden');
+      checkoutSection.classList.add('hidden');
+      lpSection.classList.remove('hidden');
+      setStepIndicators(1);
+    });
+
+    document.getElementById('btn-retry-checkout').addEventListener('click', () => {
+      openCheckoutView();
+    });
+
+    // Inicializa ao abrir a pagina
+    initMercadoPago();
+  </script>
+</body>
+</html>
